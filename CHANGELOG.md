@@ -2,6 +2,25 @@
 
 <!-- towncrier release notes start -->
 
+<a name="release-1-3-0"></a>
+
+## 1.3.0 (2026-12-08)
+
+<a name="release-1-3-0-added"></a>
+
+### Added
+
+- Keep comments and processing instructions, including the ones before and after the root element, instead of deleting
+  them when formatting ([#177](https://github.com/tox-dev/xml-fmt/pull/177)) by
+  [@vinilpolepalli](https://github.com/vinilpolepalli) and [@gaborbernat](https://github.com/gaborbernat).
+
+<a name="release-1-3-0-performance"></a>
+
+### Performance
+
+- Reduce CLI startup time on Python 3.15 by deferring imports until needed
+  ([#167](https://github.com/tox-dev/xml-fmt/pull/167)) by [@gaborbernat](https://github.com/gaborbernat).
+
 <a name="release-1-2-3"></a>
 
 ## 1.2.3 (2026-11-18)
