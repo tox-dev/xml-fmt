@@ -14,9 +14,15 @@ import sys
 from argparse import Action, ArgumentDefaultsHelpFormatter, ArgumentParser, ArgumentTypeError, Namespace
 from difflib import unified_diff
 from pathlib import Path
-from xml.etree.ElementTree import indent  # ruff:ignore[suspicious-xml-etree-import] only formats a tree parsed by defusedxml
+from xml.etree.ElementTree import (  # ruff:ignore[suspicious-xml-etree-import] only formats a tree parsed by defusedxml
+    Comment,
+    Element,
+    ProcessingInstruction,
+    TreeBuilder,
+    indent,
+)
 
-from defusedxml.ElementTree import fromstring, tostring
+from defusedxml.ElementTree import DefusedXMLParser, tostring
 
 TYPE_CHECKING = False
 if TYPE_CHECKING:
@@ -141,15 +147,58 @@ def _handle_one(filename: Path | None, opts: _Options) -> bool:
     return changed
 
 
+class _Builder:
+    def __init__(self) -> None:
+        self._tree = TreeBuilder(insert_comments=True, insert_pis=True)
+        self._depth = 0
+        self._root_seen = False
+        self.before_root: list[str] = []
+        self.after_root: list[str] = []
+
+    def start(self, tag: str, attrs: dict[str, str]) -> None:
+        self._depth += 1
+        self._root_seen = True
+        self._tree.start(tag, attrs)
+
+    def end(self, tag: str) -> None:
+        self._depth -= 1
+        self._tree.end(tag)
+
+    def data(self, data: str) -> None:
+        self._tree.data(data)
+
+    def comment(self, text: str) -> None:
+        if self._depth:
+            self._tree.comment(text)
+        else:
+            self._outside(tostring(Comment(text), encoding="unicode"))
+
+    def _outside(self, node: str) -> None:
+        (self.after_root if self._root_seen else self.before_root).append(node)
+
+    def pi(self, target: str, text: str | None = None) -> None:
+        if self._depth:
+            self._tree.pi(target, text)
+        else:
+            self._outside(tostring(ProcessingInstruction(target, text), encoding="unicode"))
+
+    def close(self) -> Element:
+        return self._tree.close()
+
+
 def _format(raw: str, opts: _Options) -> str:
-    element = fromstring(raw)
+    builder = _Builder()
+    parser = DefusedXMLParser(target=builder)
+    parser.feed(raw)
+    element = parser.close()
     indent(element, opts.indent)
-    return tostring(
+    declaration, root = tostring(
         element,
         encoding="unicode",
         xml_declaration=True,
         short_empty_elements=not opts.expand_empty_elements,
-    )
+    ).split("\n", 1)
+    return "\n".join([declaration, *builder.before_root, root, *builder.after_root])
 
 
 def _color_diff(diff: Iterable[str]) -> Iterable[str]:

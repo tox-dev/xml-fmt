@@ -156,3 +156,23 @@ def test_xml_path_no_write(capsys: pytest.CaptureFixture[str], min_xml: Path) ->
     out, err = capsys.readouterr()
     assert "\nxml-fmt: error: argument inputs: cannot write path\n" in err
     assert not out
+
+
+def test_xml_keeps_comments_and_processing_instructions(tmp_path: Path) -> None:
+    xml = tmp_path / "name.xml"
+    xml.write_text("<!-- license -->\n<?app before?>\n<root><!-- inner --><?app inside?><a/></root>\n<!-- end -->\n")
+
+    exit_code = run([str(xml), "--no-print-diff"])
+
+    assert exit_code == 1
+    assert xml.read_text() == (
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        "<!-- license -->\n"
+        "<?app before?>\n"
+        "<root>\n"
+        "  <!-- inner -->\n"
+        "  <?app inside?>\n"
+        "  <a />\n"
+        "</root>\n"
+        "<!-- end -->"
+    )
