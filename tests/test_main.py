@@ -158,6 +158,40 @@ def test_xml_path_no_write(capsys: pytest.CaptureFixture[str], min_xml: Path) ->
     assert not out
 
 
+def test_xml_keeps_namespace_prefixes(tmp_path: Path) -> None:
+    xml = tmp_path / "name.xml"
+    xml.write_text('<p:root xmlns:p="urn:x"><p:child p:id="1"/></p:root>')
+
+    exit_code = run([str(xml), "--no-print-diff"])
+
+    assert exit_code == 1
+    assert xml.read_text() == (
+        """<?xml version='1.0' encoding='utf-8'?>
+<p:root xmlns:p="urn:x">
+  <p:child p:id="1" />
+</p:root>"""
+    )
+
+
+def test_xml_keeps_namespace_declaration_used_only_in_attribute_values(tmp_path: Path) -> None:
+    xml = tmp_path / "name.xml"
+    xml.write_text(
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:mine" '
+        'targetNamespace="urn:mine"><xs:element type="tns:Foo" /></xs:schema>'
+    )
+
+    exit_code = run([str(xml), "--no-print-diff"])
+
+    assert exit_code == 1
+    assert xml.read_text() == (
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:mine" '
+        'xmlns:tns="urn:mine">\n'
+        '  <xs:element type="tns:Foo" />\n'
+        "</xs:schema>"
+    )
+
+
 def test_xml_keeps_comments_and_processing_instructions(tmp_path: Path) -> None:
     xml = tmp_path / "name.xml"
     xml.write_text("<!-- license -->\n<?app before?>\n<root><!-- inner --><?app inside?><a/></root>\n<!-- end -->\n")

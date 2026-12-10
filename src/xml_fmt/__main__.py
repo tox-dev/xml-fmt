@@ -20,6 +20,7 @@ from xml.etree.ElementTree import (  # ruff:ignore[suspicious-xml-etree-import] 
     ProcessingInstruction,
     TreeBuilder,
     indent,
+    register_namespace,
 )
 
 from defusedxml.ElementTree import DefusedXMLParser, tostring
@@ -154,15 +155,23 @@ class _Builder:
         self._root_seen = False
         self.before_root: list[str] = []
         self.after_root: list[str] = []
+        self.namespaces: list[tuple[str, str]] = []
+        self.namespace_uses: set[str] = set()
 
     def start(self, tag: str, attrs: dict[str, str]) -> None:
         self._depth += 1
         self._root_seen = True
+        for name in (tag, *attrs):
+            if name.startswith("{"):
+                self.namespace_uses.add(name[1:].split("}")[0])
         self._tree.start(tag, attrs)
 
     def end(self, tag: str) -> None:
         self._depth -= 1
         self._tree.end(tag)
+
+    def start_ns(self, prefix: str, uri: str) -> None:  # simplint: ignore[unused-definition]  # called by XMLParser
+        self.namespaces.append((prefix, uri))
 
     def data(self, data: str) -> None:
         self._tree.data(data)
@@ -191,6 +200,17 @@ def _format(raw: str, opts: _Options) -> str:
     parser = DefusedXMLParser(target=builder)
     parser.feed(raw)
     element = parser.close()
+    declared: set[str] = set()
+    for prefix, uri in builder.namespaces:
+        try:
+            register_namespace(prefix, uri)
+        except ValueError:  # the xml prefix and prefixes starting with ns are reserved
+            continue
+        if prefix and uri not in builder.namespace_uses and prefix not in declared:
+            # a namespace used only from attribute values, for example a QName in an XSD,
+            # never occurs in a tag name, so ElementTree would otherwise drop the declaration
+            element.set(f"xmlns:{prefix}", uri)
+            declared.add(prefix)
     indent(element, opts.indent)
     declaration, root = tostring(
         element,
