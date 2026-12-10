@@ -2,6 +2,18 @@
 
 <!-- towncrier release notes start -->
 
+<a name="release-1-3-1"></a>
+
+## 1.3.1 (2026-12-10)
+
+<a name="release-1-3-1-fixed"></a>
+
+### Fixed
+
+- Preserve XML namespace prefixes and keep declarations in their original scope, including declarations used only in
+  attribute values ([#181](https://github.com/tox-dev/xml-fmt/pull/181)) by [@levox00](https://github.com/levox00) and
+  [@gaborbernat](https://github.com/gaborbernat).
+
 <a name="release-1-3-0"></a>
 
 ## 1.3.0 (2026-12-08)
