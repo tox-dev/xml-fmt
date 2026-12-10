@@ -158,38 +158,72 @@ def test_xml_path_no_write(capsys: pytest.CaptureFixture[str], min_xml: Path) ->
     assert not out
 
 
-def test_xml_keeps_namespace_prefixes(tmp_path: Path) -> None:
-    xml = tmp_path / "name.xml"
-    xml.write_text('<p:root xmlns:p="urn:x"><p:child p:id="1"/></p:root>')
-
-    exit_code = run([str(xml), "--no-print-diff"])
-
-    assert exit_code == 1
-    assert xml.read_text() == (
-        """<?xml version='1.0' encoding='utf-8'?>
-<p:root xmlns:p="urn:x">
+@pytest.mark.parametrize(
+    ("raw", "formatted"),
+    [
+        pytest.param(
+            '<p:root xmlns:p="urn:x"><p:child p:id="1" /></p:root>',
+            """<p:root xmlns:p="urn:x">
   <p:child p:id="1" />
-</p:root>"""
-    )
-
-
-def test_xml_keeps_namespace_declaration_used_only_in_attribute_values(tmp_path: Path) -> None:
+</p:root>""",
+            id="prefixed-element-and-attribute",
+        ),
+        pytest.param(
+            """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:mine" targetNamespace="urn:mine">
+<xs:element type="tns:Foo" /></xs:schema>""",
+            """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:mine" targetNamespace="urn:mine">
+  <xs:element type="tns:Foo" />
+</xs:schema>""",
+            id="xsd-type-reference",
+        ),
+        pytest.param(
+            '<p:root xmlns:p="urn:outer"><p:child xmlns:p="urn:inner"/><p:sibling/></p:root>',
+            """<p:root xmlns:p="urn:outer">
+  <p:child xmlns:p="urn:inner" />
+  <p:sibling />
+</p:root>""",
+            id="nested-rebinding",
+        ),
+        pytest.param(
+            '<root xmlns="urn:x"><child xmlns=""><leaf/></child><sibling id="1"/></root>',
+            """<root xmlns="urn:x">
+  <child xmlns="">
+    <leaf />
+  </child>
+  <sibling id="1" />
+</root>""",
+            id="default-namespace-reset",
+        ),
+        pytest.param(
+            '<a:root xmlns:a="urn:x" xmlns:b="urn:x"><b:child b:id="1"/></a:root>',
+            """<a:root xmlns:a="urn:x" xmlns:b="urn:x">
+  <b:child b:id="1" />
+</a:root>""",
+            id="namespace-aliases",
+        ),
+        pytest.param(
+            '<ns1:root xmlns:ns1="urn:x"><ns1:child xml:lang="en"/></ns1:root>',
+            """<ns1:root xmlns:ns1="urn:x">
+  <ns1:child xml:lang="en" />
+</ns1:root>""",
+            id="serializer-reserved-prefixes",
+        ),
+        pytest.param(
+            '<root><child xmlns:p="urn:x" ref="p:Name"/><sibling xmlns:p="urn:y" ref="p:Name"/></root>',
+            """<root>
+  <child xmlns:p="urn:x" ref="p:Name" />
+  <sibling xmlns:p="urn:y" ref="p:Name" />
+</root>""",
+            id="scoped-declarations-in-values",
+        ),
+    ],
+)
+def test_xml_keeps_namespaces(tmp_path: Path, raw: str, formatted: str) -> None:
     xml = tmp_path / "name.xml"
-    xml.write_text(
-        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:mine" '
-        'targetNamespace="urn:mine"><xs:element type="tns:Foo" /></xs:schema>'
-    )
+    xml.write_text(raw, encoding="utf-8")
 
-    exit_code = run([str(xml), "--no-print-diff"])
-
-    assert exit_code == 1
-    assert xml.read_text() == (
-        "<?xml version='1.0' encoding='utf-8'?>\n"
-        '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:mine" '
-        'xmlns:tns="urn:mine">\n'
-        '  <xs:element type="tns:Foo" />\n'
-        "</xs:schema>"
-    )
+    assert run([str(xml), "--no-print-diff"]) == 1
+    assert xml.read_text(encoding="utf-8") == f"<?xml version='1.0' encoding='utf-8'?>\n{formatted}"
 
 
 def test_xml_keeps_comments_and_processing_instructions(tmp_path: Path) -> None:

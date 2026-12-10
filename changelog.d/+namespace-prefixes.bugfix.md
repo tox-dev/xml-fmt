@@ -1,2 +1,2 @@
-Keep namespace prefixes and declarations from the input document, including declarations that are only referenced from
-attribute values such as an XSD QName.
+Preserve XML namespace prefixes and keep declarations in their original scope, including declarations used only in
+attribute values.
