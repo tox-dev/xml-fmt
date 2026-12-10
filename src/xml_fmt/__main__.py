@@ -154,15 +154,22 @@ class _Builder:
         self._root_seen = False
         self.before_root: list[str] = []
         self.after_root: list[str] = []
+        self._namespaces: dict[str, str] = {}
 
     def start(self, tag: str, attrs: dict[str, str]) -> None:
         self._depth += 1
         self._root_seen = True
-        self._tree.start(tag, attrs)
+        self._tree.start(
+            _qualified_name(tag), self._namespaces | {_qualified_name(key): value for key, value in attrs.items()}
+        )
+        self._namespaces.clear()
 
     def end(self, tag: str) -> None:
         self._depth -= 1
-        self._tree.end(tag)
+        self._tree.end(_qualified_name(tag))
+
+    def start_ns(self, prefix: str, uri: str) -> None:  # simplint: ignore[unused-definition]  # called by XMLParser
+        self._namespaces[f"xmlns:{prefix}" if prefix else "xmlns"] = uri
 
     def data(self, data: str) -> None:
         self._tree.data(data)
@@ -186,9 +193,19 @@ class _Builder:
         return self._tree.close()
 
 
+def _qualified_name(name: str) -> str:
+    # ElementTree reports Expat's expanded names as {uri}local or {uri}local}prefix.
+    _, _, local_name = name.partition("}")
+    if not local_name:
+        return name
+    local_name, _, prefix = local_name.partition("}")
+    return f"{prefix}:{local_name}" if prefix else local_name
+
+
 def _format(raw: str, opts: _Options) -> str:
     builder = _Builder()
     parser = DefusedXMLParser(target=builder)
+    parser.parser.namespace_prefixes = True
     parser.feed(raw)
     element = parser.close()
     indent(element, opts.indent)
