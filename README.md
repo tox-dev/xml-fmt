@@ -22,3 +22,16 @@ Add it to your `.pre-commit-config.yaml`:
     hooks:
       - id: xml-fmt
 ```
+
+### Building a wheel without a software bill of materials
+
+Wheels include a [software bill of materials](https://peps.python.org/pep-0770/) (SBOM) by default. To build without
+[python-sbom](https://pypi.org/project/python-sbom/), install [build](https://build.pypa.io/) and the packages in
+`[build-system].requires`. This includes [python-sbom-backend](https://pypi.org/project/python-sbom-backend/), which
+`build` imports even when you skip SBOM generation.
+
+Run this command in the unpacked source distribution.
+
+```console
+$ PYTHON_SBOM_DISABLE=1 python3 -m build --wheel --no-isolation
+```
