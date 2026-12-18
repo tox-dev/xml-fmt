@@ -244,3 +244,30 @@ def test_xml_keeps_comments_and_processing_instructions(tmp_path: Path) -> None:
         "</root>\n"
         "<!-- end -->"
     )
+
+
+@pytest.mark.parametrize(
+    "doctype",
+    [
+        pytest.param(
+            '<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"'
+            ' "https://checkstyle.org/dtds/configuration_1_3.dtd">',
+            id="public",
+        ),
+        pytest.param('<!DOCTYPE root SYSTEM "root.dtd">', id="system"),
+        pytest.param("<!DOCTYPE root SYSTEM 'say \"hi\".dtd'>", id="quoted-system"),
+    ],
+)
+def test_xml_keeps_doctype(tmp_path: Path, doctype: str) -> None:
+    name = doctype.split()[1]
+    xml = tmp_path / "name.xml"
+    xml.write_text(f"<!-- before -->\n{doctype}\n<!-- after -->\n<{name}><a/></{name}>\n")
+
+    exit_code = run([str(xml), "--no-print-diff"])
+
+    assert exit_code == 1
+    assert xml.read_text() == (
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        f"<!-- before -->\n{doctype}\n<!-- after -->\n"
+        f"<{name}>\n  <a />\n</{name}>"
+    )
