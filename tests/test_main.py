@@ -271,3 +271,29 @@ def test_xml_keeps_doctype(tmp_path: Path, doctype: str) -> None:
         f"<!-- before -->\n{doctype}\n<!-- after -->\n"
         f"<{name}>\n  <a />\n</{name}>"
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param("<!DOCTYPE root>", "", id="bare"),
+        pytest.param("<!DOCTYPE root [<!ELEMENT root EMPTY>]>", "", id="internal"),
+        pytest.param(
+            '<!DOCTYPE root SYSTEM "root.dtd" [<!ELEMENT root EMPTY>]>',
+            '<!DOCTYPE root SYSTEM "root.dtd">\n',
+            id="external-and-internal",
+        ),
+        pytest.param(
+            '<!DOCTYPE root PUBLIC "example  grammar" "root.dtd">',
+            '<!DOCTYPE root PUBLIC "example grammar" "root.dtd">\n',
+            id="public-whitespace",
+        ),
+    ],
+)
+def test_xml_formats_doctype(tmp_path: Path, source: str, expected: str) -> None:
+    xml = tmp_path / "name.xml"
+    xml.write_text(f"{source}\n<root/>")
+
+    assert run([str(xml), "--no-print-diff"]) == 1
+    assert xml.read_text() == f"<?xml version='1.0' encoding='utf-8'?>\n{expected}<root />"
+    assert run([str(xml), "--check"]) == 0
