@@ -189,6 +189,16 @@ class _Builder:
         else:
             self._outside(tostring(ProcessingInstruction(target, text), encoding="unicode"))
 
+    def start_doctype(self, name: str, system: str | None, pubid: str | None, _has_subset: int) -> None:
+        if system is None:
+            return
+        kind = "SYSTEM" if pubid is None else f"PUBLIC {self._quote(pubid)}"
+        self.before_root.append(f"<!DOCTYPE {name} {kind} {self._quote(system)}>")
+
+    @staticmethod
+    def _quote(value: str) -> str:
+        return f"'{value}'" if '"' in value else f'"{value}"'
+
     def close(self) -> Element:
         return self._tree.close()
 
@@ -206,6 +216,8 @@ def _format(raw: str, opts: _Options) -> str:
     builder = _Builder()
     parser = DefusedXMLParser(target=builder)
     parser.parser.namespace_prefixes = True
+    # ElementTree only normalizes public identifiers on Python 3.15 and later.
+    parser.parser.StartDoctypeDeclHandler = builder.start_doctype
     parser.feed(raw)
     element = parser.close()
     indent(element, opts.indent)

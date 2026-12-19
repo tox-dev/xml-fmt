@@ -244,3 +244,56 @@ def test_xml_keeps_comments_and_processing_instructions(tmp_path: Path) -> None:
         "</root>\n"
         "<!-- end -->"
     )
+
+
+@pytest.mark.parametrize(
+    "doctype",
+    [
+        pytest.param(
+            '<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"'
+            ' "https://checkstyle.org/dtds/configuration_1_3.dtd">',
+            id="public",
+        ),
+        pytest.param('<!DOCTYPE root SYSTEM "root.dtd">', id="system"),
+        pytest.param("<!DOCTYPE root SYSTEM 'say \"hi\".dtd'>", id="quoted-system"),
+    ],
+)
+def test_xml_keeps_doctype(tmp_path: Path, doctype: str) -> None:
+    name = doctype.split()[1]
+    xml = tmp_path / "name.xml"
+    xml.write_text(f"<!-- before -->\n{doctype}\n<!-- after -->\n<{name}><a/></{name}>\n")
+
+    exit_code = run([str(xml), "--no-print-diff"])
+
+    assert exit_code == 1
+    assert xml.read_text() == (
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        f"<!-- before -->\n{doctype}\n<!-- after -->\n"
+        f"<{name}>\n  <a />\n</{name}>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param("<!DOCTYPE root>", "", id="bare"),
+        pytest.param("<!DOCTYPE root [<!ELEMENT root EMPTY>]>", "", id="internal"),
+        pytest.param(
+            '<!DOCTYPE root SYSTEM "root.dtd" [<!ELEMENT root EMPTY>]>',
+            '<!DOCTYPE root SYSTEM "root.dtd">\n',
+            id="external-and-internal",
+        ),
+        pytest.param(
+            '<!DOCTYPE root PUBLIC "example  grammar" "root.dtd">',
+            '<!DOCTYPE root PUBLIC "example grammar" "root.dtd">\n',
+            id="public-whitespace",
+        ),
+    ],
+)
+def test_xml_formats_doctype(tmp_path: Path, source: str, expected: str) -> None:
+    xml = tmp_path / "name.xml"
+    xml.write_text(f"{source}\n<root/>")
+
+    assert run([str(xml), "--no-print-diff"]) == 1
+    assert xml.read_text() == f"<?xml version='1.0' encoding='utf-8'?>\n{expected}<root />"
+    assert run([str(xml), "--check"]) == 0

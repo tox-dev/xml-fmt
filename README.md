@@ -12,6 +12,15 @@ fragments and the `skip news` label.
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/tox-dev/xml-fmt/badge)](https://scorecard.dev/viewer/?uri=github.com/tox-dev/xml-fmt)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16265/badge)](https://www.bestpractices.dev/projects/16265)
 
+### Document type declarations
+
+`xml-fmt` keeps `SYSTEM` and `PUBLIC` references to external document type definitions (DTDs) without fetching them. It
+normalizes whitespace in public identifiers.
+
+A bare `<!DOCTYPE root>` and declarations inside an internal subset are omitted. If your file relies on an internal
+subset, use `xml-fmt --stdout file.xml` to inspect the result before replacing the file. Entity declarations still cause
+an error.
+
 ### Using `xml-fmt` with pre-commit
 
 Add it to your `.pre-commit-config.yaml`:
